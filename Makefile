@@ -1,8 +1,8 @@
 CXX = g++
-CXXFLAGS = -g -O0 --std=c++23 -Wall -Wextra -Werror -Iextern/doctest
+CXXFLAGS = -g -O0 --std=c++23 -Wall -Wextra -Werror -Iextern/doctest -Isrc
 BINARY_DIR = build
 TARGET = riscv32-emulator
-SOURCES = src/main.cpp 
+SOURCES = tests/test_main.cpp tests/test_memory.cpp tests/test_bus.cpp
 
 all: riscv32-emulator
 
