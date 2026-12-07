@@ -1,14 +1,14 @@
 #include <doctest.h>
 
-#include <memory.h>
+#include <device.h>
 
 #include <algorithm>
 
-class TestableMemory : public Memory
+class TestableDevice : public Device
 {
 public:
 
-  using Memory::Memory;
+  using Device::Device;
 
   auto GetBytes() -> std::vector<uint8_t>&
   {
@@ -17,32 +17,31 @@ public:
 
 };
 
-TEST_CASE("MemoryTests.MemoryIsZeroInitialized")
+TEST_CASE("DeviceTests.DeviceIsZeroInitialized")
 {
-  auto memory = TestableMemory(128);
-  auto& bytes = memory.GetBytes();
-  CHECK_EQ(bytes.size(), 128u);
-  auto zeroed = std::ranges::all_of(bytes, [](auto n) { return n == 0; });
+  auto memory = TestableDevice(128);
+  CHECK_EQ(memory.Size(), 128u);
+  auto zeroed = std::ranges::all_of(memory.GetBytes(), [](auto n) { return n == 0; });
   CHECK(zeroed);
 }
 
-TEST_CASE("MemoryTests.SingleByteRead")
+TEST_CASE("DeviceTests.SingleByteRead")
 {
-  auto memory = TestableMemory(128);
+  auto memory = TestableDevice(128);
   memory.GetBytes()[0] = 0x12;
   CHECK_EQ(memory.Read<uint8_t>(0), 0x12);
 }
 
-TEST_CASE("MemoryTests.SinglByteWrite")
+TEST_CASE("DeviceTests.SinglByteWrite")
 {
-  auto memory = TestableMemory(128);
+  auto memory = TestableDevice(128);
   memory.Write<uint8_t>(0, 0x12);
   CHECK_EQ(memory.GetBytes()[0], 0x12);
 }
 
-TEST_CASE("MemoryTests.MultiByteRead")
+TEST_CASE("DeviceTests.MultiByteRead")
 {
-  auto memory = TestableMemory(128);
+  auto memory = TestableDevice(128);
   auto& bytes = memory.GetBytes();
   bytes[0] = 0x78;
   bytes[1] = 0x56;
@@ -51,9 +50,9 @@ TEST_CASE("MemoryTests.MultiByteRead")
   CHECK_EQ(memory.Read<uint64_t>(0), 0x12345678u);
 }
 
-TEST_CASE("MemoryTests.MultiByteWrite")
+TEST_CASE("DeviceTests.MultiByteWrite")
 {
-  auto memory = TestableMemory(128);
+  auto memory = TestableDevice(128);
   memory.Write<uint64_t>(0, 0x12345678);
   auto& bytes = memory.GetBytes();
   CHECK_EQ(bytes[0], 0x78);
@@ -62,9 +61,9 @@ TEST_CASE("MemoryTests.MultiByteWrite")
   CHECK_EQ(bytes[3], 0x12);
 }
 
-TEST_CASE("MemoryTests.OutOfBoundsAccess")
+TEST_CASE("DeviceTests.OutOfBoundsAccess")
 {
-  auto memory = TestableMemory(128);
+  auto memory = TestableDevice(128);
 
   CHECK_THROWS(memory.Read<uint8_t>(128));
   CHECK_THROWS(memory.Read<uint16_t>(127));
@@ -76,4 +75,3 @@ TEST_CASE("MemoryTests.OutOfBoundsAccess")
   CHECK_THROWS(memory.Write<uint32_t>(125, 0));
   CHECK_THROWS(memory.Write<uint64_t>(121, 0));
 }
-

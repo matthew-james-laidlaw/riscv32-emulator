@@ -1,22 +1,15 @@
+#pragma once
+
+#include "device.h"
+
 #include <format>
 #include <map>
 #include <memory>
 #include <stdexcept>
 
-class Device
-{
-public:
-
-  auto Size() const -> size_t
-  {
-    return 0;
-  }
-
-};
-
 class Bus
 {
-private:
+protected:
 
   std::map<size_t, std::shared_ptr<Device>> mDevices;
 
@@ -47,19 +40,20 @@ public:
   auto Read(size_t virtualAddress) -> T
   {
     auto [baseAddress, device] = GetMappedDevice(virtualAddress);
-    return device.Read<T>(virtualAddress - baseAddress);
+    return device->Read<T>(virtualAddress - baseAddress);
   }
 
   template <typename T>
   auto Write(size_t virtualAddress, T value) -> void
   {
     auto [baseAddress, device] = GetMappedDevice(virtualAddress);
-    device.Write<T>(virtualAddress - baseAddress, value);
+    device->Write<T>(virtualAddress - baseAddress, value);
   }
 
 private:
 
-  /* Return the device (and its base address) who's physical address space is mapped at the provided virtual address, if one exists. */
+  /* Return the device (and its base address) who's physical address space is
+   * mapped at the provided virtual address, if one exists. */
   auto GetMappedDevice(size_t virtualAddress) -> std::pair<size_t, std::shared_ptr<Device>>
   {
     auto lowerBound = mDevices.lower_bound(virtualAddress);
@@ -74,9 +68,3 @@ private:
   }
 
 };
-
-auto main() -> int
-{
-  return 0;
-}
-

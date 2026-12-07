@@ -11,7 +11,8 @@ concept FixedWidthInteger = std::same_as<T, uint8_t>
                          || std::same_as<T, uint32_t>
                          || std::same_as<T, uint64_t>;
 
-class Memory
+/* An addressible memory device. */
+class Device
 {
 protected:
 
@@ -19,12 +20,12 @@ protected:
 
 public:
 
-  Memory(size_t numBytes)
+  Device(size_t numBytes)
     : mBytes(numBytes, 0)
   {}
 
-  /** Read a fixed width integer value from the given address. Read bytes in
-   *  little-endian byte order. */
+  /* Read a fixed width integer value from the given address. Read bytes in
+   * little-endian byte order. */
   template <FixedWidthInteger T>
   auto Read(size_t address) -> T
   {
@@ -40,8 +41,8 @@ public:
     }
   }
 
-  /** Write a fixed width integer value to the given address. Write bytes in
-   *  little-endian byte order. */
+  /* Write a fixed width integer value to the given address. Write bytes in
+   * little-endian byte order. */
   template <FixedWidthInteger T>
   auto Write(size_t address, T value) -> void
   {
@@ -56,15 +57,21 @@ public:
     }
   }
 
-  ~Memory() = default;
-  Memory(Memory const&) = delete;
-  Memory(Memory&&) = delete;
-  Memory& operator=(Memory const&) = delete;
-  Memory& operator=(Memory&&) = delete;
+  auto Size() const -> size_t
+  {
+    return mBytes.size();
+  }
+
+  ~Device() = default;
+  Device(Device const&) = delete;
+  Device(Device&&) = delete;
+  Device& operator=(Device const&) = delete;
+  Device& operator=(Device&&) = delete;
 
 private:
 
-  /** Throw if any part of the provided range falls outside of memory bounds. */
+  /* Throw if any part of the provided range falls outside of addressable
+   * bounds. */
   auto AssertInBounds(size_t address, size_t size) -> void
   {
     if (address + size > mBytes.size()) {
@@ -73,4 +80,3 @@ private:
   }
 
 };
-
