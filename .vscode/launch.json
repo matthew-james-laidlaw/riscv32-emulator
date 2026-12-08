@@ -1,0 +1,14 @@
+{
+    "configurations": [
+        {
+            "name": "Debug Tests",
+            "type": "cppdbg",
+            "request": "launch",
+            "program": "${workspaceRoot}/build/riscv32-emulator",
+            "cwd": "${workspaceRoot}",
+            "args": [
+                "--test-case=IntervalMapTests.SelectKeyInBetweenRanges"
+            ]
+        }
+    ]
+}
