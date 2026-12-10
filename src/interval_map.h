@@ -1,81 +1,134 @@
-#pragma once
-
-#include <format>
+#include <cassert>
 #include <map>
-#include <memory>
-#include <optional>
+#include <print>
 #include <stdexcept>
 
-template <typename Key, typename Value>
-struct IntervalMapValue
+/** @brief A range of values.
+ *  @details An interval is inclusive of it's lower bound and exclusive of it's
+ *           upper bound. It must also be an increasing range with non-zero
+ *           length, otherwise an exception will be thrown on construction.
+ *  @tparam RangeType The data type of the interval bounds, must be ordered.
+ */
+template <typename RangeType>
+class Interval
 {
-  Key stop;
-  Value value;
+private:
+
+	RangeType mBegin;
+	RangeType mEnd;
+
+public:
+
+	Interval() = default;
+
+	Interval(RangeType const& begin, RangeType const& end)
+		: mBegin(begin), mEnd(end)
+	{
+		IsValidIntervalThrows(begin, end);
+	}
+
+	auto Begin() const -> RangeType const&
+	{
+		return mBegin;
+	}
+
+	auto End() const -> RangeType const&
+	{
+		return mEnd;
+	}
+
+private:
+
+	auto IsValidIntervalThrows(RangeType const& begin, RangeType const& end) -> void
+	{
+		if (begin >= end) {
+			throw std::runtime_error("invalid interval bounds");
+		}
+	}
+
 };
 
-template <typename K, typename V>
-auto operator==(IntervalMapValue<K, V> const& lhs, IntervalMapValue<K, V> const& rhs) -> bool
+template <typename KeyType, typename ValueType>
+struct MappedInterval
 {
-  return lhs.stop == rhs.stop && lhs.value == rhs.value;
-}
+	Interval<KeyType> interval;
+	ValueType value;
+};
 
-template <typename Key, typename Value>
+/** @brief A generic container that maps a range of keys to each value, rather
+ *         than one key per value.
+ *  @tparam KeyType The data type of the interval bounds, must be ordered.
+ *  @tparam ValueType The data type of the value to store for each interval.
+ */
+template <typename KeyType, typename ValueType>
 class IntervalMap
 {
 protected:
 
-  std::map<Key, IntervalMapValue<Key, Value>> mData;
+	using IntervalType = Interval<KeyType>;
+	using MappedType = MappedInterval<KeyType, ValueType>;
+	using MapType = std::map<KeyType, MappedType>;
+
+	MapType mIntervals;
 
 public:
 
-  auto Insert(Key start, Key stop, Value value) -> void
-  {
-    if (mData.contains(start)) {
-      throw std::runtime_error(std::format(
-          "invalid range [{}..{}], overlaps with an existing range [{}..{}]",
-          start, stop, start, mData.at(start).stop));
-    }
+	auto Insert(IntervalType const& interval, ValueType const& value) -> void
+	{
+		CheckOverlap(interval);
+		mIntervals[interval.Begin()] = MappedType{ interval, value };
+	}
 
-    if (stop <= start) {
-      throw std::runtime_error(std::format(
-        "invalid range [{}..{}], must have a minimum length of 1, and must be increasing",
-        start, stop));
-    }
+	auto Exists(IntervalType const& interval) -> bool
+	{
+		throw std::runtime_error("not implemented");
+	}
 
-    auto lowerBound = mData.lower_bound(start);
-    bool hasLowerBound = lowerBound != mData.end();
-    if (hasLowerBound) {
-      bool overlaps = stop >= lowerBound->first;
-      if (overlaps) {
-        throw std::runtime_error(std::format(
-          "invalid range [{}..{}], overlaps with an existing range [{}..{}]",
-          start, stop, lowerBound->first, lowerBound->second.stop));
+	auto Lookup(IntervalType const& interval) -> ValueType
+	{
+		throw std::runtime_error("not implemented");
+	}
+
+	auto Update(IntervalType const& interval, ValueType const& value) -> void
+	{
+		throw std::runtime_error("not implemented");
+	}
+
+	auto Delete(IntervalType const& interval) -> void
+	{
+		throw std::runtime_error("not implemented");
+	}
+
+private:
+
+	auto CheckOverlap(IntervalType const& interval) -> void
+	{
+		auto nextNearest = mIntervals.lower_bound(interval.Begin());
+
+    bool hasNext = nextNearest != mIntervals.end();
+		if (hasNext) {
+      bool overlapsRight = interval.End() > nextNearest->second.interval.Begin();
+      if (overlapsRight) {
+		    throw std::runtime_error("overlapping interval");
       }
-    }
+		}
 
-    mData[start] = { stop, std::move(value) };
-  }
+		auto prevNearest = mIntervals.end();
+		if (!mIntervals.empty()) {
+      if (hasNext) {
+        prevNearest = std::prev(nextNearest);
+      } else {
+        --prevNearest;
+      }
+		}
 
-  auto Select(Key key) -> std::optional<Value>
-  {
-    if (mData.contains(key)) {
-      return mData.at(key).value;
-    }
-
-    auto lowerBound = mData.lower_bound(key);
-    auto hasLowerBound = lowerBound != mData.begin();
-
-    if (!hasLowerBound) {
-      return std::nullopt;
-    }
-
-    --lowerBound;
-
-    if (lowerBound->second.stop < key) {
-      return std::nullopt;
-    }
-
-    return lowerBound->second.value;
-  }
+    bool hasPrev = prevNearest != mIntervals.begin();
+		if (hasPrev) {
+      bool overlapsLeft = interval.Begin() < prevNearest->second.interval.End();
+      if (overlapsLeft) {
+			  throw std::runtime_error("overlapping interval");
+      }
+		}
+	}
 
 };

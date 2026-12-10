@@ -2,103 +2,230 @@
 
 #include <interval_map.h>
 
-template <typename Key, typename Value>
-class TestableIntervalMap: public IntervalMap<Key, Value>
+template <typename KeyType, typename ValueType>
+class TestableIntervalMap : public IntervalMap<KeyType, ValueType>
 {
 public:
 
-  auto GetData() -> std::map<Key, IntervalMapValue<Key, Value>>&
-  {
-    return this->mData;
-  }
+	using typename IntervalMap<KeyType, ValueType>::MapType;
+  using IntervalMap<KeyType, ValueType>::IntervalMap;
+
+	auto GetIntervals() const -> MapType const&
+	{
+		return this->mIntervals;
+	}
 
 };
 
-using ValueType = IntervalMapValue<size_t, int>;
-
-TEST_CASE("IntervalMapTests.StartsEmpty")
+TEST_CASE("IntervalMapTests.InsertTrivial")
 {
-  auto map = TestableIntervalMap<size_t, int>();
-  CHECK(map.GetData().empty());
+	// |-----------------|
+	// 	     ^^^^^^^
+	// 	     x-----x
+
+	auto map = TestableIntervalMap<size_t, int>();
+
+	map.Insert({ 10, 20 }, 1);
+	REQUIRE_EQ(map.GetIntervals().size(), 1u);
+
+	auto it = map.GetIntervals().begin();
+	CHECK_EQ(it->second.value, 1);
+
+	auto interval = it->second.interval;
+	CHECK_EQ(interval.Begin(), 10u);
+	CHECK_EQ(interval.End(), 20u);
 }
 
-TEST_CASE("IntervalMapTests.InsertRangeValuePair")
+TEST_CASE("IntervalMapTests.InsertLeft")
 {
-  auto map = TestableIntervalMap<size_t, int>();
-  map.Insert(0, 10, 42);
-  auto& data = map.GetData();
-  CHECK_EQ(data.size(), 1u);
-  CHECK_EQ(data.begin()->first, 0u);
-  CHECK_EQ(data.begin()->second, ValueType{10, 42});
+	// |-----o=====o-----|
+	//   ^^^
+	//   x-x
+
+	auto map = TestableIntervalMap<size_t, int>();
+
+	map.Insert({ 10, 20 }, 1);
+	map.Insert({ 5, 7 }, 2);
+
+	REQUIRE_EQ(map.GetIntervals().size(), 2u);
+
+	auto firstIt = map.GetIntervals().begin();
+	CHECK_EQ(firstIt->second.value, 2);
+
+	auto firstInterval = firstIt->second.interval;
+	CHECK_EQ(firstInterval.Begin(), 5u);
+	CHECK_EQ(firstInterval.End(), 7u);
+
+	auto secondIt = std::next(firstIt);
+	REQUIRE(secondIt != map.GetIntervals().end());
+	CHECK_EQ(secondIt->second.value, 1);
+
+	auto secondInterval = secondIt->second.interval;
+	CHECK_EQ(secondInterval.Begin(), 10u);
+	CHECK_EQ(secondInterval.End(), 20u);
 }
 
-TEST_CASE("IntervalMapTests.InsertDecreasingRange")
+TEST_CASE("IntervalMapTests.InsertRight")
 {
-  auto map = TestableIntervalMap<size_t, int>();
-  CHECK_THROWS(map.Insert(10, 5, 42));
+	// |-----o=====o-----|
+	// 			     ^^^
+	// 			     x-x
+
+	auto map = TestableIntervalMap<size_t, int>();
+
+	map.Insert({ 10, 20 }, 1);
+	map.Insert({ 23, 25 }, 2);
+
+	REQUIRE_EQ(map.GetIntervals().size(), 2u);
+
+	auto firstIt = map.GetIntervals().begin();
+	CHECK_EQ(firstIt->second.value, 1);
+
+	auto firstInterval = firstIt->second.interval;
+	CHECK_EQ(firstInterval.Begin(), 10u);
+	CHECK_EQ(firstInterval.End(), 20u);
+
+	auto secondIt = std::next(firstIt);
+	REQUIRE(secondIt != map.GetIntervals().end());
+	CHECK_EQ(secondIt->second.value, 2);
+
+	auto secondInterval = secondIt->second.interval;
+	CHECK_EQ(secondInterval.Begin(), 23u);
+	CHECK_EQ(secondInterval.End(), 25u);
 }
 
-TEST_CASE("IntervalMapTests.InsertRangeWithLengthZero")
+TEST_CASE("IntervalMapTests.InsertInner")
 {
-  auto map = TestableIntervalMap<size_t, int>();
-  CHECK_THROWS(map.Insert(10, 10, 42));
+	// |--o===o---o===o--|
+	// 		     ^^^
+	// 		     x-x
+
+	auto map = TestableIntervalMap<size_t, int>();
+
+	map.Insert({ 10, 20 }, 1);
+	map.Insert({ 30, 40 }, 2);
+	map.Insert({ 23, 27 }, 3);
+
+	REQUIRE_EQ(map.GetIntervals().size(), 3u);
+
+	auto firstIt = map.GetIntervals().begin();
+	CHECK_EQ(firstIt->second.value, 1);
+
+	auto firstInterval = firstIt->second.interval;
+	CHECK_EQ(firstInterval.Begin(), 10u);
+	CHECK_EQ(firstInterval.End(), 20u);
+
+	auto secondIt = std::next(firstIt);
+	REQUIRE(secondIt != map.GetIntervals().end());
+	CHECK_EQ(secondIt->second.value, 3);
+
+	auto secondInterval = secondIt->second.interval;
+	CHECK_EQ(secondInterval.Begin(), 23u);
+	CHECK_EQ(secondInterval.End(), 27u);
+
+	auto thirdIt = std::next(secondIt);
+	REQUIRE(thirdIt != map.GetIntervals().end());
+	CHECK_EQ(thirdIt->second.value, 2);
+
+	auto thirdInterval = thirdIt->second.interval;
+	CHECK_EQ(thirdInterval.Begin(), 30u);
+	CHECK_EQ(thirdInterval.End(), 40u);
 }
 
-TEST_CASE("IntervalMapTests.InsertOverlappingRange")
+TEST_CASE("IntervalMapTests.OverlapRight")
 {
-  auto map = TestableIntervalMap<size_t, int>();
-  map.Insert(0, 10, 42);
-  CHECK_THROWS(map.Insert(5, 15, 84));
+	// |-----o=====o-----|
+	//    ^^^^^^^
+	//    x-----x
+
+	auto map = IntervalMap<size_t, int>();
+	map.Insert({ 10, 20 }, 0);
+
+	auto overlap = Interval<size_t>(5, 15);
+	CHECK_THROWS(map.Insert(overlap, 0));
 }
 
-TEST_CASE("IntervalMapTests.SelectKeyAtBeginningOfRange")
+TEST_CASE("IntervalMapTests.OverlapLeft")
 {
-  auto map = TestableIntervalMap<size_t, int>();
-  map.Insert(10, 20, 42);
-  auto selected = map.Select(10);
-  CHECK_NE(selected, std::nullopt);
-  CHECK_EQ(*selected, 42);
+	// |-----o=====o-----|
+	// 		      ^^^^^^^
+	// 		      x-----x
+
+	auto map = IntervalMap<size_t, int>();
+	map.Insert({ 10, 20 }, 0);
+
+	auto overlap = Interval<size_t>(15, 25);
+	CHECK_THROWS(map.Insert(overlap, 0));
 }
 
-TEST_CASE("IntervalMapTests.SelectKeyAtEndOfRange")
+TEST_CASE("IntervalMapTests.OverlapOuter")
 {
-  auto map = TestableIntervalMap<size_t, int>();
-  map.Insert(10, 20, 42);
-  auto selected = map.Select(19);
-  CHECK_NE(selected, std::nullopt);
-  CHECK_EQ(*selected, 42);
+	// |-----o=====o-----|
+	// 	    ^^^^^^^^^
+	// 	    x-------x
+
+	auto map = IntervalMap<size_t, int>();
+	map.Insert({ 10, 20 }, 0);
+
+	auto overlap = Interval<size_t>(5, 25);
+	CHECK_THROWS(map.Insert(overlap, 0));
 }
 
-TEST_CASE("IntervalMapTests.SelectKeyInMiddleOfRange")
+TEST_CASE("IntervalMapTests.OverlapInner")
 {
-  auto map = TestableIntervalMap<size_t, int>();
-  map.Insert(10, 20, 42);
-  auto selected = map.Select(15);
-  CHECK_NE(selected, std::nullopt);
-  CHECK_EQ(*selected, 42);
+	// |-----o=====o-----|
+	// 	      ^^^^^
+	// 	      x---x
+
+	auto map = IntervalMap<size_t, int>();
+	map.Insert({ 10, 20 }, 0);
+
+	auto overlap = Interval<size_t>(11, 19);
+	CHECK_THROWS(map.Insert(overlap, 0));
 }
 
-TEST_CASE("IntervalMapTests.SelectKeyBeforeRange")
+TEST_CASE("IntervalMapTests.OverlapSpanning")
 {
-  auto map = TestableIntervalMap<size_t, int>();
-  map.Insert(10, 20, 42);
-  auto selected = map.Select(9);
-  CHECK_EQ(selected, std::nullopt);
+	// |---o===o---o===o---|
+	// 	     ^^^^^^^^^
+	// 	     x-------x
+
+	auto map = IntervalMap<size_t, int>();
+	map.Insert({ 10, 20 }, 0);
+	map.Insert({ 30, 40 }, 0);
+
+	auto overlap = Interval<size_t>(15, 35);
+	CHECK_THROWS(map.Insert(overlap, 0));
 }
 
-TEST_CASE("IntervalMapTests.SelectKeyAfterRange")
+TEST_CASE("IntervalMapTests.InclusiveOnLeftBound")
 {
-  auto map = TestableIntervalMap<size_t, int>();
-  map.Insert(10, 20, 42);
-  auto selected = map.Select(21);
-  CHECK_EQ(selected, std::nullopt);
+	// |-------o===o---|
+	// 	   ^^^^^
+	// 	   x---x
+
+	auto map = IntervalMap<size_t, int>();
+	map.Insert({ 10, 20 }, 0);
+
+	auto adjacent = Interval<size_t>(5, 10);
+	CHECK_NOTHROW(map.Insert(adjacent, 0));
 }
 
-TEST_CASE("IntervalMapTests.SelectKeyInBetweenRanges")
+TEST_CASE("IntervalMapTests.InclusiveOnRightBound")
 {
-  auto map = TestableIntervalMap<size_t, int>();
-  map.Insert(10, 20, 42);
-  map.Insert(22, 30, 42);
-  auto selected = map.Select(21);
-  CHECK_EQ(selected, std::nullopt);
+	// |---o===o--------|
+	// 	       ^^^^^
+	// 	       x---x
+
+	auto map = IntervalMap<size_t, int>();
+	map.Insert({ 10, 20 }, 0);
+
+	auto adjacent = Interval<size_t>(20, 25);
+	CHECK_NOTHROW(map.Insert(adjacent, 0));
+}
+
+TEST_CASE("IntervalMapTests.InvalidIntervalBounds")
+{
+	CHECK_THROWS(Interval<size_t>(10, 10));
+	CHECK_THROWS(Interval<size_t>(10, 5));
 }

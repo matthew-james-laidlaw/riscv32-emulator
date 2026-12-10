@@ -1,0 +1,13 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Build riscv32-emulator",
+            "type": "shell",
+            "command": "make",
+            "args": [
+                "riscv32-emulator"
+            ]
+        }
+    ]
+}

@@ -7,8 +7,9 @@
             "program": "${workspaceRoot}/build/riscv32-emulator",
             "cwd": "${workspaceRoot}",
             "args": [
-                "--test-case=IntervalMapTests.SelectKeyInBetweenRanges"
-            ]
+                "--test-case=IntervalMapTests.InclusiveOnLeftBound"
+            ],
+            "preLaunchTask": "Build riscv32-emulator"
         }
     ]
 }
